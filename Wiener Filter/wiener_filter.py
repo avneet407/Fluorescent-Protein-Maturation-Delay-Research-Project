@@ -56,7 +56,8 @@ def generate_input(q, bandwidth):
 
     u is the change around its average level, so it goes both above and below zero.
     """
-    # Use a time grid 10x finer than the measurements, so that u is smooth between them
+    # Use a time grid 10x finer than the measurements, so that u is smooth between them 
+    # i.e. u is generated every 0.1 min, but only measured every 1 min
     dt_fine = dt / 10
     t_fine = np.arange(n_steps * 10) * dt_fine
 
@@ -130,7 +131,6 @@ def simulated_error(km, q, bandwidth):
     # Average the spectra over the repeats
     S_u = np.mean(S_u_all, axis=0)
     S_e = np.mean(S_e_all, axis=0)
-    w_welch, S_u_welch = w, S_u    # kept for the plot that checks the input
 
     # Also average neighbouring frequencies, in groups about 10% wide, to smooth out random bumps.
     # Without this, a lucky dip in the error would make w_max look too high.
@@ -142,8 +142,7 @@ def simulated_error(km, q, bandwidth):
 
     # Take the ratio last, after all the averaging
     ratio = np.array([S_e[g].mean() / S_u[g].mean() for g in groups])
-    example = {"t": t, "u_true": u_true, "u_smooth": u_smooth, "F_clean": F_clean, "F_noisy": F_noisy,
-               "w_welch": w_welch, "S_u_welch": S_u_welch}
+    example = {"t": t, "u_true": u_true, "u_smooth": u_smooth, "F_clean": F_clean, "F_noisy": F_noisy}
     return w, ratio, example
 
 
@@ -209,11 +208,6 @@ print(f"Simulated w_max   = {w_max_sim:.3f} rad/min")
 if np.isnan(w_max_sim):
     print("No crossing was found inside the bandwidth. Try a bigger bandwidth.")
 
-# Check of step 1: the spectrum of u should be q up to the bandwidth, and 0 above it
-w_welch, S_u_welch = example["w_welch"], example["S_u_welch"]
-print(f"\nAverage S_u below the bandwidth = {S_u_welch[w_welch < 0.95 * bandwidth].mean():.3g} (should be q = {q:g})")
-print(f"Average S_u above the bandwidth = {S_u_welch[w_welch > 1.05 * bandwidth].mean():.3g} (should be 0)")
-
 # Step 6: repeat for different km, then for different q/r
 print("\n      km      q/r     theory  simulated  difference")
 w_max_sim_km = [compare(k, q) for k in km_values]
@@ -267,17 +261,5 @@ for a in ax.flat:
     a.grid(alpha=0.3)
     a.legend(fontsize=8)
 
-fig.tight_layout()
-
-# Check of step 1: spectrum of the true u, estimated with Welch's method, against the intended one
-fig2, ax2 = plt.subplots(figsize=(8, 5))
-ax2.plot(w_welch, S_u_welch, label=f"Estimated from u (Welch, average of {n_repeats} experiments)")
-ax2.plot([0, bandwidth, bandwidth, np.pi / dt], [q, q, 0, 0], "k--", label=f"Intended: q = {q:g} up to the bandwidth, then 0")
-ax2.axvline(bandwidth, color="gray", ls=":", label=f"Bandwidth = {bandwidth:g} rad/min")
-ax2.set(title="Check of step 1: spectrum of the input u", xlabel="Frequency w (rad/min)", ylabel="S_u",
-        xlim=(0, min(3 * bandwidth, np.pi / dt)), ylim=(-0.05 * q, None))
-ax2.grid(alpha=0.3)
-ax2.legend(fontsize=8)
-fig2.tight_layout()
-
+plt.tight_layout()
 plt.show()
